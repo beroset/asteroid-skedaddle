@@ -1,0 +1,10 @@
+[Unit]
+Description=Run recorder for asteroid-skedaddle
+Requires=dbus.socket
+After=dbus.socket
+ConditionUser=!root
+
+[Service]
+Type=dbus
+BusName=org.asteroid.Skedaddle
+ExecStart=@CMAKE_INSTALL_FULL_BINDIR@/skedaddled

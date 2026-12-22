@@ -1,0 +1,4 @@
+[D-BUS Service]
+Name=org.asteroid.Skedaddle
+Exec=@CMAKE_INSTALL_FULL_BINDIR@/skedaddled
+SystemdService=skedaddled.service

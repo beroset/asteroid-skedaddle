@@ -19,9 +19,16 @@ import QtQuick
 import QtQuick.Layouts
 import Nemo.Mce
 import org.asteroid.controls
-import org.asteroid.gpxlog
 
 Item {
+    function extractUnits(milliseconds) {
+        const totalSeconds = Math.floor(milliseconds / 1000);
+        const tenths = Math.floor((milliseconds % 1000) / 100);
+        const hours = Math.floor(totalSeconds / 3600);
+        const minutes = Math.floor((totalSeconds % 3600) / 60);
+        const seconds = totalSeconds % 60;
+        return [hours, minutes, seconds, tenths];
+    }
     function formatMilliseconds(milliseconds) {
         const [hours, minutes, seconds, tenths] = extractUnits(milliseconds);
         const parts = [];
@@ -38,7 +45,7 @@ Item {
         return parts.join(':');
     }
     function formatDistance(kilometers) {
-        var dist = kilometers * (useMiles.value ? rundata.kmToMiles : 1)
+        var dist = kilometers * (useMiles.value ? app.kmToMiles : 1)
         var distanceUnits = useMiles.value ? 
             //: Abbreviation for miles
             //% "mi"
@@ -71,23 +78,15 @@ Item {
             font {
                 pixelSize: parent.height * 0.15
             }
-            text: formatDistance(rundata.km)
+            text: formatDistance(recorder.distance)
         }
         RowLayout {
             width: parent.width
             IconButton {
                 id: startstop
-                iconName: isRunning ? "ios-pause" : "ios-play"
-                onClicked: {
-                    isRunning = !isRunning
-                    if (isRunning) {
-                        rundata.reset()
-                        var currentTime = new Date
-                        GpxLog.open(currentTime.toISOString())
-                    } else {
-                        GpxLog.close()
-                    }
-                }
+                enabled: recorder.connected
+                iconName: recorder.recording ? "ios-pause" : "ios-play"
+                onClicked: recorder.recording ? recorder.stop() : recorder.start()
             }
             GridLayout {
                 columns: 3
@@ -110,12 +109,12 @@ Item {
                 }
                 Label {
                     id: satvis
-                    text: satsused + "/" + satsvisible
-                    color: satsused == 0 ? "lightpink" : satsused > 3 ? "lightgreen" : "lightyellow"
+                    text: recorder.satellitesUsed + "/" + recorder.satellitesVisible
+                    color: recorder.satellitesUsed == 0 ? "lightpink" : recorder.satellitesUsed > 3 ? "lightgreen" : "lightyellow"
                     Layout.fillWidth: true
                 }
                 Label {
-                    text: app.bpm
+                    text: recorder.heartrate
                     Layout.fillWidth: true
                 }
                 Label {
@@ -138,7 +137,7 @@ Item {
             font {
                 pixelSize: parent.height * 0.15
             }
-            text: formatMilliseconds(rundata.elapsed);
+            text: formatMilliseconds(recorder.elapsed);
         }
         IconButton {
             id: waypoint
@@ -146,17 +145,11 @@ Item {
             Layout.alignment: Qt.AlignCenter
             Layout.topMargin: parent.height * 0.03
             Layout.preferredHeight: parent.height * 0.15
-            onClicked: {
-                if (isRunning) {
+            onClicked: recorder.waypoint()
+            Connections {
+                target: recorder
+                function onWaypointLogged() {
                     waypoint.iconColor = "lightgreen"
-                    var currentTime = new Date
-                    GpxLog.logGPXwaypoint(
-                        currentTime.toISOString(),
-                        current_location.latitude,
-                        current_location.longitude,
-                        current_location.altitude,
-                        app.satsused
-                    );
                     whiteflag.start()
                 }
             }

@@ -16,27 +16,33 @@
  */
 #ifndef GPXLOG_H
 #define GPXLOG_H
-#include <QObject>
+#include <QDateTime>
+#include <QGeoCoordinate>
 #include <QString>
-#include <QQmlEngine>
 #include <fstream>
+#include <string>
 
-class GpxLog : public QObject{
-    Q_OBJECT
+/*
+ * Writes a run to ~/runlogs as GPX.
+ *
+ * The closing tags are rewritten after every point, so the file on disk is
+ * well formed at all times, even if the process never gets to call close().
+ */
+class GpxLog {
 public:
-    static GpxLog *instance() {
-        static GpxLog instance;
-        return &instance;
-    }
-    Q_INVOKABLE bool logGPXsegment(const QString& datetime, double latitude, double longitude, double altitude, int satellites, int heartrate);
-    Q_INVOKABLE bool logGPXwaypoint(const QString& datetime, double latitude, double longitude, double altitude, int satellites);
-    Q_INVOKABLE bool open(const QString& datetime);
-    Q_INVOKABLE bool close();
-private:
-    explicit GpxLog(QObject *parent = nullptr) : QObject(parent) {};
-    ~GpxLog() = default;
+    GpxLog() = default;
+    ~GpxLog();
     GpxLog(const GpxLog&) = delete;
     GpxLog &operator=(const GpxLog&) = delete;
+
+    bool open(const QDateTime& start);
+    bool logSegment(const QDateTime& when, const QGeoCoordinate& where, int satellites, int heartrate);
+    bool logWaypoint(const QDateTime& when, const QGeoCoordinate& where, int satellites);
+    bool close();
+    bool isOpen() const { return out.is_open(); }
+    QString path() const { return QString::fromStdString(filepath); }
+private:
+    void writeFooter();
     std::ofstream out;
     std::ofstream outwp;
     std::string filepath;

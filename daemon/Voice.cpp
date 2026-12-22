@@ -59,7 +59,7 @@ void Voice::setProperties(QString languages, int gender, int variant, int age)
      * part and hope for the best.
      */
     std::string lang = languages.toStdString();
-    lang.erase(lang.find('_'), std::string::npos);
+    lang = lang.substr(0, lang.find('_'));
     
     voice.languages = lang.c_str();
     voice.gender = gender;

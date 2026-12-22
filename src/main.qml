@@ -16,13 +16,10 @@
  */
 
 import QtQuick
-import QtQuick.Layouts
-import QtPositioning
-import QtSensors
 import Nemo.Configuration
 import Nemo.KeepAlive
 import org.asteroid.controls
-import org.asteroid.gpxlog
+import org.asteroid.skedaddle
 
 Application {
     id: app
@@ -30,72 +27,17 @@ Application {
     centerColor: "#181f54"
     outerColor: "#031cfc"
 
-    property bool isRunning: false
-    property double speedup: 1.0
-    property int satsvisible: 0
-    property int satsused: 0
-    /* number of seconds in a row that triggers a voice announcement
-     */
-    readonly property int satthreshold: 3
-    /* count number of seconds that a non-zero satused was reported
-     * This is useful for creating a voice announcement that satellites
-     * have been acquired.  Pegs at satthreshold + 1
-     */
-    property int usedcount: 0
+    readonly property double kmToMiles: 0.621371
     property date now: new Date()
-    property int bpm: 0
-    Item {
-        id: current_location
-        property real latitude: 0
-        property real longitude: 0
-        property real altitude: 0
-        property bool isValid: false
-        function coordinate() {
-            return QtPositioning.coordinate(latitude, longitude, altitude);
-        }
-    }
-    Item {
-        id: previous_location
-        property real latitude: 0
-        property real longitude: 0
-        property real altitude: 0
-        property bool isValid: false
-        function coordinate() {
-            return QtPositioning.coordinate(latitude, longitude, altitude);
-        }
-    }
 
-    Item {
-        id: rundata
-        property double startTime: 0
-        property double km: 0
-        property bool half: true
-        property double lastHalfKmTime: 0
-        property double lastHalfMileTime: 0
-        property double lastFullKmTime: 0
-        property double lastFullMileTime: 0
-        property double nextHalfKm: 0.5
-        readonly property double kmToMiles: 0.621371
-        property double nextHalfMile: 0.5 / kmToMiles
-        property real elapsed: 0
-
-        function reset() {
-            startTime = new Date().getTime()
-            km = 0
-            half = true
-            lastHalfKmTime = 0
-            lastHalfMileTime = 0
-            lastFullKmTime = 0
-            lastFullMileTime = 0
-            nextHalfKm = 0.5
-            nextHalfMile = 0.5 / kmToMiles
-        }
-
-        function update() {
-            nextHalfMile = (Math.floor(2 * km * kmToMiles) + 1) / kmToMiles / 2;
-            nextHalfKm = (Math.floor(2 * km) + 1) / 2;
-            half = !half
-        }
+    /*
+     * The recorder is a separate process that carries on when this one is
+     * closed, which happens whenever the display goes off.
+     */
+    Recorder {
+        id: recorder
+        speakMiles: useMiles.value
+        speakFrequency: announce.value
     }
 
     ConfigurationValue {
@@ -112,144 +54,16 @@ Application {
     }
 
     Timer {
-        id: tenthsTimer
-        interval: 100
-        repeat:  true
-        running: isRunning
-        triggeredOnStart: true
-
-        onTriggered: updateDisplay()
-    }
-
-    function extractUnits(milliseconds) {
-        const totalSeconds = Math.floor(milliseconds / 1000);
-        const tenths = Math.floor((milliseconds % 1000) / 100);
-        const hours = Math.floor(totalSeconds / 3600);
-        const minutes = Math.floor((totalSeconds % 3600) / 60);
-        const seconds = totalSeconds % 60;
-        return [hours, minutes, seconds, tenths];
-    }
-
-    function updateDisplay() {
-        rundata.elapsed = (new Date().getTime() - rundata.startTime) * speedup
-        if (speedup > 1) {
-            rundata.km += (speedup / 2750)
-        }
-        if (rundata.km >= rundata.nextHalfMile) {
-            if (useMiles.value) {
-                announcer.speakRunUpdate()
-            }
-            rundata.lastHalfMileTime = Number(rundata.elapsed)
-            /*
-             * This looks wrong but it isn't.
-             * The half value is updated by the call
-             * to speakRunUpdate.
-             */
-            if (rundata.half) {
-                rundata.lastFullMileTime = Number(rundata.elapsed)
-            }
-        }
-        if (rundata.km >= rundata.nextHalfKm) {
-            if (! useMiles.value) {
-                announcer.speakRunUpdate()
-            }
-            rundata.lastHalfKmTime = Number(rundata.elapsed)
-            /*
-             * This looks wrong but it isn't.
-             * The half value is updated by the call
-             * to speakRunUpdate.
-             */
-            if (rundata.half) {
-                rundata.lastFullKmTime = Number(rundata.elapsed)
-            }
-        }
-    }
-
-    SatelliteSource {
-        id: sat_source
-        active: true
-        updateInterval: 1000
-        onSatellitesInUseChanged: {
-            app.satsused = sat_source.satellitesInUse.length;
-            app.satsvisible = sat_source.satellitesInView.length;
-            if (app.satsused > 0) {
-                ++app.usedcount;
-                if (app.usedcount == app.satthreshold) {
-                    //: Voice message to alert that satellites are acquired
-                    //% "satellites acquired"
-                    announcer.speak(qsTrId("id-sats-acquired"));
-                } else if (app.usedcount > app.satthreshold) {
-                    app.usedcount = app.satthreshold + 1;
-                }
-            } else {
-                app.usedcount = 0;
-            }
-            console.log("used: " + app.satsused + " vis: " + app.satsvisible);
-        }
-    }
-
-    PositionSource {
-        id: pos_source
-        active: true
-        updateInterval: 1000
-        preferredPositioningMethods: PositionSource.SatellitePositioningMethods
-        onPositionChanged: {
-            var here = pos_source.position.coordinate;
-            current_location.latitude = here.latitude
-            current_location.longitude = here.longitude
-            current_location.altitude = here.altitude
-            current_location.isValid = here.isValid
-            console.log("Coordinate:", current_location.longitude, current_location.latitude, current_location.altitude);
-        }
-    }
-
-    Timer {
         interval: 1000
         repeat: true
         running: true
         triggeredOnStart: true
-        onTriggered: {
-            now = new Date()
-            if (isRunning) {
-                var here = pos_source.position.coordinate;
-                current_location.latitude = here.latitude
-                current_location.longitude = here.longitude
-                current_location.altitude = here.altitude
-                current_location.isValid = here.isValid
-                GpxLog.logGPXsegment(
-                    now.toISOString(),
-                    current_location.latitude,
-                    current_location.longitude,
-                    current_location.altitude,
-                    app.satsused,
-                    app.bpm
-                );
-                if (previous_location.isValid) {
-                    var delta = previous_location.coordinate().distanceTo(current_location.coordinate());
-                    rundata.km += (delta / 1000)
-                }
-                previous_location.latitude = current_location.latitude
-                previous_location.longitude = current_location.longitude
-                previous_location.altitude = current_location.altitude
-                previous_location.isValid = current_location.isValid
-            }
-        }
+        onTriggered: now = new Date()
     }
 
     LayerStack {
         id: layerStack
         firstPage: firstPageComponent
-    }
-
-    Announcer {
-        id: announcer
-    }
-
-    HrmSensor {
-        active: true
-        onReadingChanged: {
-            app.bpm = reading.bpm
-        }
     }
 
     Component {
@@ -262,5 +76,9 @@ Application {
         Settings {}
     }
 
-    DisplayBlanking { preventBlanking: true }
+    /*
+     * The recorder normally keeps the watch from sleeping by itself. If it
+     * is refused, the display is all that is left to do it.
+     */
+    DisplayBlanking { preventBlanking: recorder.recording && !recorder.keptAwake }
 }
