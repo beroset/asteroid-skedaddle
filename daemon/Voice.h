@@ -19,7 +19,6 @@
 #include <espeak/speak_lib.h>
 #include <QObject>
 #include <QString>
-#include <QQmlEngine>
 
 class Voice : public QObject{
     Q_OBJECT

@@ -16,16 +16,12 @@
  */
 
 #include <asteroidapp.h>
-#include "Voice.h"
-#include "GpxLog.h"
+#include <QQmlEngine>
+#include "Recorder.h"
 
 int main(int argc, char *argv[])
 {
-    qmlRegisterType<Voice>("org.asteroid.voice", 1, 0, "Voice");
-    qmlRegisterSingletonType<GpxLog>("org.asteroid.gpxlog", 1, 0, "GpxLog",
-        [](QQmlEngine *, QJSEngine *) -> QObject * {
-            return GpxLog::instance();
-        });
+    qmlRegisterType<Recorder>("org.asteroid.skedaddle", 1, 0, "Recorder");
 
     return AsteroidApp::main(argc, argv);
 }

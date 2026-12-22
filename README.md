@@ -15,7 +15,7 @@ In English "skedaddle" is verb meaning "to run off hastily."  `asteroid-skedaddl
  * Uses satellite global positioning on the watch for location
  * Shows number of satellites and currently used satellites for positioning
  * Shows total distance and elapsed time during your exercise
- * Keeps the display on for easy reference during your exercise
+ * Keeps recording with the display off, or with the application closed
  * Spoken updates every half kilometer tells you distance, total time and current pace
  * Multiple languages support
  * Waypoint logging
@@ -32,13 +32,13 @@ Without location information, the application can't tell how far you have run, s
 To make it easier to know when the app has acquired satellites, it down reports "satellites acquired" by voice once the numbers turn green *and* this has been the state for at least three consecutive seconds.
 
 ### Go run!
-Once your watch shows the number of "used" satellites in green, you can start your run.  Do this by pressing the "play" button (triangle icon) on the left side of the screen.  As you run, the distance at the top of the screen and the time at the bottom of the screen will track your progress.  In the middle right, between "used" and the gear icon, the current local time is displayed.  While the application is running, the display will stay on continuously, overriding the usual screen blanking that happens in AsteroidOS.  This is deliberate to keep the satellite tracking "awake" and updating your location every second, but it will use a little more battery power than the usual mode.  For that reason, it's usually best to start a run with a fully charged battery.
+Once your watch shows the number of "used" satellites in green, you can start your run.  Do this by pressing the "play" button (triangle icon) on the left side of the screen.  As you run, the distance at the top of the screen and the time at the bottom of the screen will track your progress.  In the middle right, between "used" and the gear icon, the current local time is displayed.  The display turns off as usual to save power, and AsteroidOS closes the application shortly after that, but the recording carries on in the background, including the spoken updates.  To see how you are doing, or to stop the run, just open the application again.
 
 ### Waypoints
 If, during your run, you'd like to mark a location as a waypoint, hold down the flag icon at the bottom of the screen.  The flag will briefly turn green, signfying that it has logged the waypoint.
 
 ### Cool down
-After your run, hit the "pause" button, which is in the same location on the screen as the "play" button was before you started.  Your distance and time will stop updating.  The other thing that happens is that the recording of your run will be saved as a file on your watch under the `/home/ceres/runlogs` directory with a name like `runlog2025-03-20_14-34-42.gpx`.  The `runlog` at the beginning of the file name and the `.gpx` at the end are fixed and unchanging, but the part in the middle is the date and time in local time. (You *do* have your watch set to the correct timezone, don't you?)  You can move this file from your watch to a computer for further analysis if you like.  The file is in standard [GPX format](https://www.topografix.com/gpx.asp), so one convenient way of plotting your running route from your computer is to use a tool like [GPXSee](https://www.gpxsee.org/) or [GPX studio](https://gpx.studio/).
+After your run, open the application if needed and hit the "pause" button, which is in the same location on the screen as the "play" button was before you started.  Your distance and time will stop updating.  The other thing that happens is that the recording of your run will be saved as a file on your watch under the `/home/ceres/runlogs` directory with a name like `runlog2025-03-20_14-34-42.gpx`.  The `runlog` at the beginning of the file name and the `.gpx` at the end are fixed and unchanging, but the part in the middle is the date and time in local time. (You *do* have your watch set to the correct timezone, don't you?)  You can move this file from your watch to a computer for further analysis if you like.  The file is in standard [GPX format](https://www.topografix.com/gpx.asp), so one convenient way of plotting your running route from your computer is to use a tool like [GPXSee](https://www.gpxsee.org/) or [GPX studio](https://gpx.studio/).
 
 ### Some technical notes
 Location data accuracy is largely a function of the watch hardware and how many satellites are being used to track.  I have done some testing by using my phone and watch simultaneously to track a few runs.  Unsurprisingly, the accuracy is much higher on the phone but that is for several reasons:
@@ -47,6 +47,22 @@ Location data accuracy is largely a function of the watch hardware and how many 
  3. some phones use inertial sensors (gyroscopes and accelerometers) to further augment location data
 
 If you use this app and run often, to avoid filling all of the space on your watch, you will need to occasionally delete files from the watch.  There is currently no provision to do this through the app.
+
+### How recording works
+There are two programs.  `asteroid-skedaddle` is the user interface.  `skedaddled` is a systemd user service that owns the GPS, the heart rate sensor, the log file and the voice.  D-Bus starts it when the application opens, and it exits by itself 30 seconds after there is nothing left for it to do.
+
+While it is recording, `skedaddled` holds a CPU keepalive session with MCE, so the display can be off but the watch does not suspend.  It does the same while looking for satellites before a run, but gives up 15 minutes after the display goes off.
+
+The interface is `org.asteroid.Skedaddle` on the session bus.  At the end of each run, a summary is written to the journal, which you can see with `journalctl --user -u skedaddled`:
+
+    Recorded 1799 points in 1800.4 s, longest gap 2.0 s, suspended for 0.0 s
+
+To find out what the GPS of a particular watch does when the watch *is* allowed to suspend, run the service with `--no-keepalive` and compare the summaries.  Do this with the watch off its charger.
+
+The recorder can also be built and run on an ordinary Linux computer, using a file of NMEA sentences instead of a GPS:
+
+    cmake -S . -B build -DDAEMON_ONLY=ON && cmake --build build
+    build/daemon/skedaddled --nmea track.nmea
 
 ## License Information
 
