@@ -23,12 +23,12 @@
 #include <QGeoPositionInfoSource>
 #include <QGeoSatelliteInfoSource>
 #include <QObject>
-#include <QSensor>
 #include <QSet>
 #include <QTimer>
 #include <QVariantMap>
 #include "Announcer.h"
 #include "GpxLog.h"
+#include "HeartRate.h"
 #include "Mce.h"
 
 /*
@@ -80,7 +80,7 @@ private:
     GpxLog m_gpx;
     QGeoPositionInfoSource *m_position;
     QGeoSatelliteInfoSource *m_satellites;
-    QSensor m_hrm;
+    HeartRate m_hrm;
     QDBusServiceWatcher m_clientWatcher;
     QSet<QString> m_clients;
     QTimer m_standbyTimer;

@@ -6,9 +6,9 @@ project(asteroid-skedaddle
         )
 
 include(GNUInstallDirs)
-add_subdirectory(daemon)
-
 option(DAEMON_ONLY "Build only the recorder, which needs nothing from AsteroidOS" OFF)
+
+add_subdirectory(daemon)
 if(DAEMON_ONLY)
     return()
 endif()
