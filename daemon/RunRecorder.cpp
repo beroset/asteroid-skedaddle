@@ -21,7 +21,6 @@
 #include <QDBusConnection>
 #include <QDBusMessage>
 #include <QDebug>
-#include <QSensorReading>
 #include "RunRecorder.h"
 
 using namespace std::chrono_literals;
@@ -60,7 +59,6 @@ RunRecorder::RunRecorder(QGeoPositionInfoSource *position, QGeoSatelliteInfoSour
     , m_mce(keepaliveAllowed)
     , m_position(position)
     , m_satellites(satellites)
-    , m_hrm("QHrmSensor")
 {
     if (m_position) {
         m_position->setParent(this);
@@ -78,9 +76,6 @@ RunRecorder::RunRecorder(QGeoPositionInfoSource *position, QGeoSatelliteInfoSour
         connect(m_satellites, &QGeoSatelliteInfoSource::satellitesInUseUpdated, this,
                 [this](const QList<QGeoSatelliteInfo>& list) { m_satsUsed = list.size(); });
     }
-    // sensorfw stops sensors when the display goes off unless told otherwise
-    m_hrm.setAlwaysOn(true);
-
     m_clientWatcher.setConnection(QDBusConnection::sessionBus());
     m_clientWatcher.setWatchMode(QDBusServiceWatcher::WatchForUnregistration);
     connect(&m_clientWatcher, &QDBusServiceWatcher::serviceUnregistered, this, &RunRecorder::clientGone);
@@ -270,8 +265,7 @@ void RunRecorder::positionUpdated(const QGeoPositionInfo& info)
     if (!m_recording)
         return;
 
-    if (!m_gpx.logSegment(info.timestamp(), m_here, m_satsUsed, m_hrm.reading()
-                          ? m_hrm.reading()->property("bpm").toInt() : 0))
+    if (!m_gpx.logSegment(info.timestamp(), m_here, m_satsUsed, m_hrm.bpm()))
         qWarning() << "Failed to write to" << m_gpx.path();
     ++m_points;
     m_longestGap = std::max(m_longestGap, m_fixAt - m_loggedAt);
@@ -301,7 +295,7 @@ QVariantMap RunRecorder::Status()
         {"fix", hasFix()},
         {"satellitesUsed", m_satsUsed},
         {"satellitesVisible", m_satsVisible},
-        {"heartrate", m_hrm.reading() ? m_hrm.reading()->property("bpm").toInt() : 0},
+        {"heartrate", m_hrm.bpm()},
         {"keptAwake", m_mce.isKeptAwake()},
         {"displayOn", m_mce.displayOn()},
     };

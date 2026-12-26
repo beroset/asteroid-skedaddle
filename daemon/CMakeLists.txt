@@ -1,4 +1,7 @@
-find_package(Qt6 COMPONENTS Core DBus Positioning Sensors REQUIRED)
+find_package(Qt6 COMPONENTS Core DBus Positioning REQUIRED)
+if(NOT DAEMON_ONLY)
+    find_package(Qt6 COMPONENTS Sensors REQUIRED)
+endif()
 
 add_executable(
     skedaddled
@@ -25,9 +28,14 @@ target_link_libraries(
         Qt6::Core
         Qt6::DBus
         Qt6::Positioning
-        Qt6::Sensors
         espeak
 )
+
+if(DAEMON_ONLY)
+    target_compile_definitions(skedaddled PRIVATE WITHOUT_HRM)
+else()
+    target_link_libraries(skedaddled PRIVATE Qt6::Sensors)
+endif()
 
 target_compile_features(skedaddled PRIVATE cxx_std_20)
 
