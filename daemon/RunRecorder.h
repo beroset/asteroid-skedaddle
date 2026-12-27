@@ -38,7 +38,7 @@
  *   idle       GPS off, watch may sleep.
  *   standby    GPS on and watch kept awake so that satellites can be acquired
  *              before the run starts. Limited to standbyLimit once the display
- *              has gone off.
+ *              has gone off, and ends with the display after a run.
  *   recording  GPS on and watch kept awake until stopped.
  *
  * The user interface can not be relied on to stay around: the launcher closes
@@ -88,6 +88,7 @@ private:
     QTimer m_quitTimer;
 
     bool m_standby = false;
+    bool m_finished = false;        // a run has ended since the user interface started
     bool m_recording = false;
     bool m_sensorsOn = false;
 

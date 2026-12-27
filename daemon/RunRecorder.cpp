@@ -106,6 +106,7 @@ QVariantMap RunRecorder::Attach()
         m_clients.insert(client);
         m_clientWatcher.addWatchedService(client);
     }
+    m_finished = false;
     setStandby(true);
     return Status();
 }
@@ -151,8 +152,11 @@ void RunRecorder::setStandby(bool on)
  */
 void RunRecorder::applyState()
 {
-    const bool active = m_recording || m_standby;
     const bool watched = !m_clients.isEmpty() && m_mce.displayOn();
+    // Waiting for satellites in the dark is for runs that have yet to start
+    if (m_finished && !watched)
+        m_standby = false;
+    const bool active = m_recording || m_standby;
 
     m_mce.setKeepAwake(active);
     if (active != m_sensorsOn) {
@@ -198,6 +202,7 @@ bool RunRecorder::Start()
     if (m_recording || !m_gpx.open(QDateTime::currentDateTimeUtc()))
         return false;
     m_recording = true;
+    m_finished = false;
     m_km = 0;
     m_points = 0;
     m_longestGap = 0;
@@ -219,6 +224,7 @@ bool RunRecorder::Stop()
     m_longestGap = std::max(m_longestGap, bootMs() - m_loggedAt);
     logSummary();
     m_recording = false;
+    m_finished = true;
     const bool saved = m_gpx.close();
     applyState();
     publish();
