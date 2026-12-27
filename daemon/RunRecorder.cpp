@@ -97,6 +97,8 @@ RunRecorder::~RunRecorder()
 {
     if (m_recording)
         Stop();
+    // m_mce reports the end of the keepalive session while it is being destroyed
+    m_mce.disconnect(this);
 }
 
 QVariantMap RunRecorder::Attach()
