@@ -51,7 +51,7 @@ If you use this app and run often, to avoid filling all of the space on your wat
 ### How recording works
 There are two programs.  `asteroid-skedaddle` is the user interface.  `skedaddled` is a systemd user service that owns the GPS, the heart rate sensor, the log file and the voice.  D-Bus starts it when the application opens, and it exits by itself 30 seconds after there is nothing left for it to do.
 
-While it is recording, `skedaddled` holds a CPU keepalive session with MCE, so the display can be off but the watch does not suspend.  It does the same while looking for satellites before a run, but gives up 15 minutes after the display goes off.
+While it is recording, `skedaddled` holds a CPU keepalive session with MCE, so the display can be off but the watch does not suspend.  It does the same while looking for satellites before a run, but gives up 15 minutes after the display goes off.  After a run, everything is turned off as soon as the display goes off or the application is closed.
 
 The interface is `org.asteroid.Skedaddle` on the session bus.  At the end of each run, a summary is written to the journal, which you can see with `journalctl --user -u skedaddled`:
 
